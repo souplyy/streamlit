@@ -1423,6 +1423,28 @@ def test_format_func():
     assert not at.exception
 
 
+def test_selectbox_select_index_with_format_func() -> None:
+    """Selectbox.select_index selects the raw option, not its formatted label."""
+
+    def script():
+        import streamlit as st
+
+        st.selectbox(
+            "Year",
+            [2021, 2022],
+            format_func=lambda year: f"FY{year}",
+            key="year",
+        )
+
+    at = AppTest.from_function(script).run()
+    at.selectbox(key="year").select_index(1)
+
+    assert at.selectbox(key="year").value == 2022
+
+    at.run()
+    assert at.selectbox(key="year").value == 2022
+
+
 def test_format_func_accepts_formatted_labels():
     """Selection widgets accept already-formatted labels via format_func (#9476)."""
     expected_inventories = [

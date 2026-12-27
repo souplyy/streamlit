@@ -2921,7 +2921,18 @@ class Selectbox(Widget, Generic[T]):
     def format_func(self) -> Callable[[Any], Any]:
         """The widget's formatting function for displaying options. (callable)"""  # noqa: D400
         ss = self.root.session_state
-        return cast("Callable[[Any], Any]", ss[TESTING_KEY][self.id])
+        testing_data = ss[TESTING_KEY][self.id]
+        if isinstance(testing_data, dict):
+            return cast("Callable[[Any], Any]", testing_data["format_func"])
+        return cast("Callable[[Any], Any]", testing_data)
+
+    @property
+    def _raw_options(self) -> list[T]:
+        ss = self.root.session_state
+        testing_data = ss[TESTING_KEY][self.id]
+        if isinstance(testing_data, dict):
+            return cast("list[T]", testing_data["options"])
+        return cast("list[T]", self.options)
 
     def set_value(self, v: T | None) -> Selectbox[T]:
         """Set the selection by value."""
@@ -2935,7 +2946,7 @@ class Selectbox(Widget, Generic[T]):
         """Set the selection by index."""
         if index is None:
             return self.set_value(None)
-        return self.set_value(cast("T", self.options[index]))
+        return self.set_value(self._raw_options[index])
 
     @property
     def _widget_state(self) -> WidgetState:

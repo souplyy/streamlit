@@ -940,7 +940,11 @@ class SelectboxMixin:
         layout_config = create_layout_config(width=width)
 
         if ctx:
-            save_for_app_testing(ctx, element_id, format_func)
+            save_for_app_testing(
+                ctx,
+                element_id,
+                {"format_func": format_func, "options": opt},
+            )
         self.dg._enqueue(
             "selectbox",
             selectbox_proto,
