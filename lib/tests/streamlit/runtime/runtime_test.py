@@ -1346,6 +1346,41 @@ def test_loop_coroutine_fails_stopped_future_on_bad_start_state(
 
 
 @pytest.mark.anyio
+async def test_loop_coroutine_does_not_retain_flushed_session(
+    mock_runtime: Runtime,
+) -> None:
+    """The suspended runtime loop does not retain the last flushed session."""
+    active_session_info = MagicMock()
+    active_session_info.session.flush_browser_queue.return_value = []
+    mock_runtime._session_mgr.list_active_sessions.return_value = [active_session_info]
+
+    async_objs = AsyncObjects(
+        eventloop=asyncio.get_running_loop(),
+        must_stop=asyncio.Event(),
+        has_connection=asyncio.Event(),
+        need_send_data=asyncio.Event(),
+        started=asyncio.Future(),
+        stopped=asyncio.Future(),
+    )
+    mock_runtime._async_objs = async_objs
+    mock_runtime._set_state(RuntimeState.ONE_OR_MORE_SESSIONS_CONNECTED)
+
+    loop_task = asyncio.create_task(mock_runtime._loop_coroutine())
+    try:
+        await asyncio.sleep(0.05)
+
+        assert active_session_info.session.flush_browser_queue.called
+        loop_locals = loop_task.get_coro().cr_frame.f_locals
+        assert "active_session_info" not in loop_locals
+        assert "msg_list" not in loop_locals
+        assert "msg" not in loop_locals
+    finally:
+        async_objs.must_stop.set()
+        async_objs.need_send_data.set()
+        await loop_task
+
+
+@pytest.mark.anyio
 async def test_runtime_propagates_script_entrypoint_to_session_and_health_check(
     tmp_path: Path,
 ) -> None:

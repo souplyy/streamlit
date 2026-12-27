@@ -776,6 +776,29 @@ class Runtime:
         _LOGGER.debug("Runtime state: %s -> %s", self._state, new_state)
         self._state = new_state
 
+    async def _flush_active_sessions(self) -> None:
+        """Send queued messages for all active sessions."""
+        for active_session_info in self._session_mgr.list_active_sessions():
+            msg_list = active_session_info.session.flush_browser_queue()
+            for msg in msg_list:
+                try:
+                    self._send_message(active_session_info, msg)
+                except SessionClientDisconnectedError:
+                    # Only disconnect if the session is still bound to
+                    # this (now-disconnected) client. A reconnect during
+                    # the flush loop can swap in a new client for the same
+                    # session id, and we must not tear that freshly
+                    # reconnected session down.
+                    self.disconnect_session(
+                        active_session_info.session.id,
+                        client=active_session_info.client,
+                    )
+
+                # Yield for a tick after sending a message.
+                await asyncio.sleep(0)
+
+            active_session_info.session.on_flushed_messages_sent()
+
     async def _loop_coroutine(self) -> None:
         """The main Runtime loop.
 
@@ -824,26 +847,7 @@ class Runtime:
                 elif self._state == RuntimeState.ONE_OR_MORE_SESSIONS_CONNECTED:
                     async_objs.need_send_data.clear()
 
-                    for active_session_info in self._session_mgr.list_active_sessions():
-                        msg_list = active_session_info.session.flush_browser_queue()
-                        for msg in msg_list:
-                            try:
-                                self._send_message(active_session_info, msg)
-                            except SessionClientDisconnectedError:
-                                # Only disconnect if the session is still bound to
-                                # this (now-disconnected) client. A reconnect during
-                                # the flush loop can swap in a new client for the same
-                                # session id, and we must not tear that freshly
-                                # reconnected session down.
-                                self.disconnect_session(
-                                    active_session_info.session.id,
-                                    client=active_session_info.client,
-                                )
-
-                            # Yield for a tick after sending a message.
-                            await asyncio.sleep(0)
-
-                        active_session_info.session.on_flushed_messages_sent()
+                    await self._flush_active_sessions()
 
                     # Yield briefly between session message flushing cycles.
                     await asyncio.sleep(MESSAGE_FLUSH_INTERVAL_SECS)
