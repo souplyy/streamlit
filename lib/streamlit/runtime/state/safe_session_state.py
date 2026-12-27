@@ -101,6 +101,11 @@ class SafeSessionState:
         with self._lock:
             return self._state.get_widget_states()
 
+    def get_widget_metadata(self, widget_id: str) -> WidgetMetadata[Any] | None:
+        """Return the latest metadata retained for a widget id, if any."""
+        with self._lock:
+            return self._state.get_widget_metadata(widget_id)
+
     def is_new_state_value(self, user_key: str) -> bool:
         with self._lock:
             return self._state.is_new_state_value(user_key)

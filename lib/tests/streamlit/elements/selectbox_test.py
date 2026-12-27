@@ -563,6 +563,31 @@ def test_selectbox_interaction():
     assert selectbox.value is None
 
 
+def test_selectbox_default_applies_when_empty_options_become_available() -> None:
+    """A selectbox uses its default when a previously empty option list fills."""
+
+    def script() -> None:
+        import streamlit as st
+
+        project = st.selectbox(
+            "Select the project", options=[1, 2], key="project_selection"
+        )
+        dataset_options = [] if project == 1 else ["dataset1", "dataset2"]
+        st.selectbox(
+            "Select the dataset",
+            options=dataset_options,
+            key="dataset_selection",
+            index=0 if dataset_options else None,
+        )
+
+    at = AppTest.from_function(script).run()
+    assert at.selectbox(key="dataset_selection").value is None
+
+    at.selectbox(key="project_selection").select_index(1).run()
+
+    assert at.selectbox(key="dataset_selection").value == "dataset1"
+
+
 def test_selectbox_required_is_exposed_in_app_test() -> None:
     """Test that AppTest exposes required and still allows clearing the value.
 

@@ -780,6 +780,7 @@ class SelectboxMixin:
 
         opt = convert_anything_to_list(options)
         check_python_comparable(opt)
+        requested_index = index
 
         if not isinstance(index, int) and index is not None:
             raise StreamlitInvalidParameterTypeError(
@@ -869,6 +870,12 @@ class SelectboxMixin:
             format_func=format_func,
             accept_new_options=accept_new_options,
         )
+        previous_metadata = get_session_state().get_widget_metadata(element_id)
+        previous_formatted_options = (
+            previous_metadata.formatted_options
+            if previous_metadata is not None
+            else None
+        )
         widget_state = register_widget(
             selectbox_proto.id,
             on_change_handler=on_change_callback,
@@ -908,6 +915,16 @@ class SelectboxMixin:
                 format_func,
                 widget_state.incoming_serialized_value,
             )
+            if (
+                current_value is None
+                and previous_formatted_options == []
+                and requested_index is not None
+                and len(opt) > 0
+            ):
+                current_value = opt[requested_index]
+                value_needs_reset = True
+                if key is not None:
+                    get_session_state().reset_state_value(str(key), current_value)
 
         serialized_value: str | None = None
         # After a format_func change (such as a language switch), resend the
